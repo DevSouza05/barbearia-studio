@@ -1,0 +1,178 @@
+@import "tailwindcss";
+
+:root {
+  --ink: #0a0908;
+  --paper: #f3eadb;
+  --gold: #c6a15b;
+  --gold-soft: #e8d5a3;
+  --mute: #8a8174;
+}
+
+@theme inline {
+  --color-ink: var(--ink);
+  --color-paper: var(--paper);
+  --color-gold: var(--gold);
+  --color-gold-soft: var(--gold-soft);
+  --color-mute: var(--mute);
+  --font-sans: var(--font-outfit);
+  --font-display: var(--font-cormorant);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--font-outfit), sans-serif;
+}
+
+::selection {
+  background: var(--gold);
+  color: var(--ink);
+}
+
+.font-display {
+  font-family: var(--font-cormorant), serif;
+}
+
+.grain {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  opacity: 0.18;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.gold-line {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ken {
+  from {
+    transform: scale(1.12) translateY(0);
+  }
+  to {
+    transform: scale(1) translateY(-4%);
+  }
+}
+
+.hero-ken {
+  animation: ken linear both;
+  animation-timeline: view();
+  animation-range: entry 0% cover 80%;
+}
+
+.scroll-progress {
+  transform-origin: left;
+  animation: progress linear;
+  animation-timeline: scroll();
+}
+
+@keyframes progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.reveal-copy {
+  animation: rise 1s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-timeline: view();
+  animation-range: entry 10% cover 40%;
+}
+
+.clip-text {
+  background: linear-gradient(180deg, #f8f1e3 0%, #c6a15b 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Ensure media scale down on small screens */
+img,
+picture,
+video,
+svg {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* Tweak container padding for small screens */
+.mx-auto {
+  padding-left: 0.5rem;
+  padding-right: 0.5rem;
+}
+
+/* Fluid typography and hero responsiveness */
+.hero-section {
+  height: 110vh;
+}
+
+.hero-title {
+  font-size: clamp(2.2rem, 10vw, 6.5rem);
+  line-height: 0.95;
+}
+
+@media (min-width: 768px) {
+  .hero-section {
+    height: 140vh;
+  }
+  .hero-title {
+    font-size: clamp(3rem, 9.5vw, 9.6rem);
+  }
+}
+
+/* Service rows: single column on mobile, grid on desktop */
+.service-row {
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 768px) {
+  .service-row {
+    grid-template-columns: 120px 1fr auto;
+  }
+}
+
+/* Larger tap targets and accessible focus */
+button,
+a[class*="px-"] {
+  -webkit-tap-highlight-color: rgba(0,0,0,0);
+}
+
+button:focus,
+a:focus {
+  outline: 3px solid rgba(198,161,91,0.18);
+  outline-offset: 2px;
+}
+
+/* Reduce heavy paddings on very small screens */
+@media (max-width: 420px) {
+  .px-6 { padding-left: 0.75rem; padding-right: 0.75rem; }
+  .px-16 { padding-left: 0.75rem; padding-right: 0.75rem; }
+  .max-w-7xl { padding-left: 0.5rem; padding-right: 0.5rem; }
+}
+
+/* Ensure controls are reachable and not overlapping fixed header */
+main { padding-top: 64px; }
+
+/* Improve legibility on small screens */
+body { -webkit-font-smoothing: antialiased; }
+
