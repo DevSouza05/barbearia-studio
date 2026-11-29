@@ -16,6 +16,7 @@ export type Barber = {
   startHour: number;
   endHour: number;
   active: boolean;
+ contactPhone?: string;
 };
 
 export type Service = {
