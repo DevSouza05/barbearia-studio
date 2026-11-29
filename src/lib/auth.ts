@@ -1,7 +1,10 @@
 import { cookies } from "next/headers";
 
 export const ADMIN_COOKIE = "bs_admin";
-export const DEMO_PASSWORD = process.env.ADMIN_PASSWORD ?? "studio123";
+
+export function getAdminPassword() {
+  return process.env.ADMIN_PASSWORD?.trim() || null;
+}
 
 export async function isAdmin() {
   const jar = await cookies();

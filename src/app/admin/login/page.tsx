@@ -31,8 +31,7 @@ function LoginForm() {
         <p className="text-xs uppercase tracking-[0.4em] text-gold">Gestão</p>
         <h1 className="font-display mt-3 text-5xl">Painel</h1>
         <p className="mt-3 text-sm text-mute">
-          Acesso do barbeiro / dono do Studio. Senha demo:{" "}
-          <span className="text-gold">studio123</span>
+          Acesso do barbeiro / dono do Studio.
         </p>
         <input
           type="password"

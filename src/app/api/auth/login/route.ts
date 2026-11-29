@@ -1,9 +1,17 @@
 import { NextResponse } from "next/server";
-import { ADMIN_COOKIE, DEMO_PASSWORD } from "@/lib/auth";
+import { ADMIN_COOKIE, getAdminPassword } from "@/lib/auth";
 
 export async function POST(request: Request) {
+  const adminPassword = getAdminPassword();
+  if (!adminPassword) {
+    return NextResponse.json(
+      { error: "Senha do admin não configurada" },
+      { status: 503 },
+    );
+  }
+
   const body = (await request.json()) as { password?: string };
-  if (body.password !== DEMO_PASSWORD) {
+  if (body.password !== adminPassword) {
     return NextResponse.json({ error: "Senha incorreta" }, { status: 401 });
   }
 

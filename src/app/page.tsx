@@ -16,19 +16,9 @@ const SERVICES = [
 
 const BARBERS = [
   {
-    name: "Rafael Moura",
-    role: "Master Barber",
-    img: "https://images.unsplash.com/photo-1621605815971-fbc98d665033?auto=format&fit=crop&w=900&q=80",
-  },
-  {
-    name: "Camila Nunes",
-    role: "Tesoura & textura",
-    img: "https://images.unsplash.com/photo-1595476108010-b4d1f102b1b1?auto=format&fit=crop&w=900&q=80",
-  },
-  {
-    name: "Diego Alves",
-    role: "Barba & ritual",
-    img: "https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=900&q=80",
+    name: "Victor",
+    role: "Barbeiro",
+    img: "/barbers/victor.jpg",
   },
 ];
 
@@ -109,7 +99,7 @@ export default function Home() {
               </p>
               <div className="mt-10 grid grid-cols-3 gap-6 border-t border-white/10 pt-8">
                 {[
-                  ["3", "Barbeiros"],
+                  ["1", "Barbeiro"],
                   ["5", "Serviços"],
                   ["12+", "Anos"],
                 ].map(([n, l]) => (
@@ -174,11 +164,11 @@ export default function Home() {
             <p className="text-xs uppercase tracking-[0.4em] text-gold">A equipe</p>
             <h2 className="font-display mt-3 text-5xl md:text-7xl">Seus mestres</h2>
             <p className="mt-4 max-w-lg text-paper/60">
-              No agendamento, você escolhe com quem sentar. Cada um com um
-              ofício — e uma assinatura.
+              A cadeira é do Victor. Estilo, confiança e atitude — tesoura,
+              fade e o ritual completo.
             </p>
           </Reveal>
-          <div className="mx-auto mt-16 grid max-w-7xl gap-6 md:grid-cols-3">
+          <div className="mx-auto mt-16 max-w-md">
             {BARBERS.map((b, i) => (
               <Reveal key={b.name} delay={i * 0.12}>
                 <article className="group relative overflow-hidden">

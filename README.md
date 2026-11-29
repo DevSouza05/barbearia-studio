@@ -12,9 +12,9 @@ npm run dev
 Abra [http://localhost:3000](http://localhost:3000).
 
 - Agendar: `/agendar`
-- Painel: `/admin` — senha demo `studio123`
+- Painel: `/admin`
 
-Para mudar a senha, crie `.env.local` com `ADMIN_PASSWORD=sua-senha`.
+A senha do painel fica só em `.env.local` (`ADMIN_PASSWORD`). Copie `.env.example` e preencha. Nunca commite esse arquivo.
 
 ## Testes
 
