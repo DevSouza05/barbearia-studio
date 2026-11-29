@@ -50,11 +50,11 @@ export function Header() {
             Serviços
           </a>
           <a href="/#mestres" className="hover:text-gold transition-colors">
-            Barbeiros
+            Barbeiro
           </a>
-          <Link href="/admin" className="hover:text-gold transition-colors">
+          {/* <Link href="/admin" className="hover:text-gold transition-colors">
             Gestão
-          </Link>
+          </Link> */}
         </nav>
         <button
           aria-label="Abrir menu"
@@ -113,7 +113,7 @@ export function Footer() {
     <footer className="border-t border-white/10 bg-ink px-6 py-16">
       <div className="mx-auto flex max-w-7xl flex-col gap-8 md:flex-row md:items-end md:justify-between">
         <div>
-          <p className="font-display text-4xl">Barbearia Studio</p>
+          <p className="font-display text-4xl">Barbearia do Zaca</p>
           <p className="mt-2 max-w-sm text-sm text-mute">
           Rua Professor Domingos Aulicínio - Cidade Náutica, São Vicente. Ter a sáb, das 9h às
             19h.

@@ -16,7 +16,7 @@ const SERVICES = [
 
 const BARBERS = [
   {
-    name: "Victor",
+    name: " Victor Rodrigues",
     role: "Barbeiro",
     img: "/barbers/victor.jpg",
   },
@@ -101,7 +101,7 @@ export default function Home() {
                 {[
                   ["1", "Barbeiro"],
                   ["5", "Serviços"],
-                  ["12+", "Anos"],
+                  ["8+", "Anos"],
                 ].map(([n, l]) => (
                   <div key={l}>
                     <p className="font-display text-4xl text-gold">{n}</p>
@@ -161,7 +161,7 @@ export default function Home() {
 
         <section id="mestres" className="bg-[#100e0c] px-6 py-28 md:px-16">
           <Reveal>
-            <p className="text-xs uppercase tracking-[0.4em] text-gold">A equipe</p>
+            {/* <p className="text-xs uppercase tracking-[0.4em] text-gold">A equipe</p> */}
             <h2 className="font-display mt-3 text-5xl md:text-7xl">Seu Cabeleireiro</h2>
             <p className="mt-4 max-w-lg text-paper/60">
               A cadeira é do Victor Rodrigues. Estilo, confiança e atitude — tesoura,
