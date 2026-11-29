@@ -59,9 +59,9 @@ export default function Home() {
                 Vila Madalena · São Paulo
               </p>
               <h1 className="hero-title font-display mt-4 max-w-5xl leading-[0.95]">
-                O corte
+                Cortes do Zaca
                 <br />
-                como <span className="italic text-gold-soft">ritual</span>
+                {/* como <span className="italic text-gold-soft">ritual</span> */}
               </h1>
               <div className="mt-8 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
                 <p className="max-w-md text-paper/75">
@@ -72,7 +72,7 @@ export default function Home() {
                   href="/agendar"
                   className="inline-flex w-fit items-center gap-3 rounded-full bg-gold px-8 py-4 text-xs uppercase tracking-[0.28em] text-ink transition hover:bg-gold-soft"
                 >
-                  Reservar cadeira →
+                  Reservar horário →
                 </Link>
               </div>
             </motion.div>
@@ -162,9 +162,9 @@ export default function Home() {
         <section id="mestres" className="bg-[#100e0c] px-6 py-28 md:px-16">
           <Reveal>
             <p className="text-xs uppercase tracking-[0.4em] text-gold">A equipe</p>
-            <h2 className="font-display mt-3 text-5xl md:text-7xl">Seus mestres</h2>
+            <h2 className="font-display mt-3 text-5xl md:text-7xl">Seu Cabeleireiro</h2>
             <p className="mt-4 max-w-lg text-paper/60">
-              A cadeira é do Victor. Estilo, confiança e atitude — tesoura,
+              A cadeira é do Victor Rodrigues. Estilo, confiança e atitude — tesoura,
               fade e o ritual completo.
             </p>
           </Reveal>
