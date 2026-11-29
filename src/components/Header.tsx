@@ -37,9 +37,9 @@ export function Header() {
     >
       <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
         <Link href="/" className="flex items-baseline gap-2">
-          <span className="font-display text-2xl tracking-wide">Studio</span>
+          <span className="font-display text-2xl tracking-wide">Corte</span>
           <span className="text-[10px] uppercase tracking-[0.35em] text-gold">
-            Atelier
+            do Zaca
           </span>
         </Link>
         <nav className="hidden items-center gap-8 text-sm tracking-wide text-paper/80 md:flex">
@@ -115,7 +115,7 @@ export function Footer() {
         <div>
           <p className="font-display text-4xl">Barbearia Studio</p>
           <p className="mt-2 max-w-sm text-sm text-mute">
-            Rua do Ofício, 120 — Vila Madalena, São Paulo. Ter a sáb, das 9h às
+          Rua Professor Domingos Aulicínio - Cidade Náutica, São Vicente. Ter a sáb, das 9h às
             19h.
           </p>
         </div>
