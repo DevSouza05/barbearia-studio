@@ -1,14 +1,7 @@
 import { NextResponse } from "next/server";
 import { isAdmin } from "@/lib/auth";
-import { mutateDB } from "@/lib/store";
+import { readDB, writeDB } from "@/lib/store";
 import type { AppointmentStatus } from "@/lib/types";
-
-const STATUSES: AppointmentStatus[] = [
-  "pendente",
-  "confirmado",
-  "concluido",
-  "cancelado",
-];
 
 export async function PATCH(
   request: Request,
@@ -17,21 +10,40 @@ export async function PATCH(
   if (!(await isAdmin())) {
     return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
   }
-  const { id } = await context.params;
-  const body = (await request.json()) as { status?: AppointmentStatus };
-  if (!body.status || !STATUSES.includes(body.status)) {
+
+  let body: { status?: AppointmentStatus };
+  try {
+    body = (await request.json()) as { status?: AppointmentStatus };
+  } catch {
+    return NextResponse.json({ error: "Dados inválidos" }, { status: 400 });
+  }
+
+  const allowed: AppointmentStatus[] = [
+    "pendente",
+    "confirmado",
+    "concluido",
+    "cancelado",
+  ];
+  if (!body.status || !allowed.includes(body.status)) {
     return NextResponse.json({ error: "Status inválido" }, { status: 400 });
   }
 
-  const updated = await mutateDB((db) => {
-    const apt = db.appointments.find((a) => a.id === id);
-    if (!apt) return null;
-    apt.status = body.status!;
-    return apt;
-  });
-
-  if (!updated) {
-    return NextResponse.json({ error: "Agendamento não encontrado" }, { status: 404 });
+  const { id } = await context.params;
+  const db = await readDB();
+  const appointment = db.appointments.find((item) => item.id === id);
+  if (!appointment) {
+    return NextResponse.json(
+      { error: "Agendamento não encontrado" },
+      { status: 404 },
+    );
   }
+
+  const updated = { ...appointment, status: body.status };
+  await writeDB({
+    ...db,
+    appointments: db.appointments.map((item) =>
+      item.id === id ? updated : item,
+    ),
+  });
   return NextResponse.json(updated);
 }

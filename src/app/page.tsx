@@ -56,7 +56,7 @@ export default function Home() {
               className="relative z-10 w-full px-6 pb-20 md:px-16 md:pb-24"
             >
               <p className="text-xs uppercase tracking-[0.45em] text-gold">
-                Vila Madalena · São Paulo
+                Nautica III · São Vicente
               </p>
               <h1 className="hero-title font-display mt-4 max-w-5xl leading-[0.95]">
                 Cortes do Zaca

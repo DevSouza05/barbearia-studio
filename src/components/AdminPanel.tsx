@@ -1,6 +1,11 @@
 "use client";
 
 import { formatBRL, formatDateLong } from "@/lib/slots";
+import {
+  SERVICES_STORAGE_KEY,
+  readLocalServices,
+  writeLocalServices,
+} from "@/lib/browser-store";
 import type { Appointment, AppointmentStatus, Barber, Service } from "@/lib/types";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -22,26 +27,55 @@ export default function AdminPanel() {
   const [statusFilter, setStatusFilter] = useState("todos");
   const [editingService, setEditingService] = useState<Partial<Service> | null>(null);
   const [creating, setCreating] = useState(false);
+  const [loadError, setLoadError] = useState("");
 
   async function load() {
-    const [a, b, s] = await Promise.all([
-      fetch("/api/appointments").then((r) => {
-        if (r.status === 401) {
-          router.push("/admin/login");
-          return [] as Appointment[];
-        }
-        return r.json();
-      }),
-      fetch("/api/barbers").then((r) => r.json()),
-      fetch("/api/services").then((r) => r.json()),
+    const [appointmentResponse, barberResponse, serviceResponse] = await Promise.all([
+      fetch("/api/appointments"),
+      fetch("/api/barbers"),
+      fetch("/api/services"),
     ]);
-    setAppointments(a);
-    setBarbers(b);
-    setServices(s);
+    if (appointmentResponse.status === 401) {
+      router.push("/admin/login");
+      return;
+    }
+    if (!appointmentResponse.ok || !barberResponse.ok || !serviceResponse.ok) {
+      throw new Error("Não foi possível carregar os dados do painel.");
+    }
+
+    const [loadedBarbers, loadedServices] = await Promise.all([
+      barberResponse.json() as Promise<Barber[]>,
+      serviceResponse.json() as Promise<Service[]>,
+    ]);
+    setAppointments((await appointmentResponse.json()) as Appointment[]);
+    setBarbers(loadedBarbers);
+    setServices(readLocalServices() ?? loadedServices);
   }
 
   useEffect(() => {
-    load();
+    void Promise.resolve()
+      .then(load)
+      .catch((cause: unknown) => {
+        setLoadError(
+          cause instanceof Error
+            ? cause.message
+            : "Não foi possível carregar os dados do painel.",
+        );
+      });
+
+    function syncLocalData(event: StorageEvent) {
+      try {
+        if (event.key === SERVICES_STORAGE_KEY) {
+          setServices(readLocalServices() ?? []);
+        }
+      } catch (cause) {
+        setLoadError(
+          cause instanceof Error ? cause.message : "Não foi possível ler os dados locais.",
+        );
+      }
+    }
+    window.addEventListener("storage", syncLocalData);
+    return () => window.removeEventListener("storage", syncLocalData);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -65,12 +99,27 @@ export default function AdminPanel() {
   };
 
   async function setStatus(id: string, status: AppointmentStatus) {
-    await fetch(`/api/appointments/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status }),
-    });
-    load();
+    try {
+      const response = await fetch(`/api/appointments/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (response.status === 401) {
+        router.push("/admin/login");
+        return;
+      }
+      if (!response.ok) {
+        const payload = (await response.json()) as { error?: string };
+        throw new Error(payload.error || "Não foi possível atualizar o agendamento.");
+      }
+      const updated = (await response.json()) as Appointment;
+      setAppointments((current) =>
+        current.map((appointment) => (appointment.id === id ? updated : appointment)),
+      );
+    } catch (cause) {
+      alert(cause instanceof Error ? cause.message : "Não foi possível atualizar o agendamento.");
+    }
   }
 
   async function logout() {
@@ -78,61 +127,69 @@ export default function AdminPanel() {
     router.push("/admin/login");
   }
 
-  async function createService(payload: Partial<Service>) {
-    const body = {
-      name: payload.name,
-      description: payload.description ?? "",
-      durationMin: Number(payload.durationMin ?? 30),
-      price: Number(payload.price ?? 0),
-      active: payload.active ?? true,
-    } as any;
-    const r = await fetch("/api/services", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    if (r.ok) {
+  function persistServices(updatedServices: Service[]) {
+    try {
+      writeLocalServices(updatedServices);
+      setServices(updatedServices);
+    } catch (cause) {
+      alert(
+        cause instanceof Error ? cause.message : "Não foi possível salvar os serviços neste navegador.",
+      );
+    }
+  }
+
+  function createService(payload: Partial<Service>) {
+    const name = payload.name?.trim();
+    if (!name) {
+      alert("Informe o nome do serviço.");
+      return;
+    }
+    try {
+      const currentServices = readLocalServices() ?? services;
+      const id = name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+      if (currentServices.some((service) => service.id === id)) {
+        alert("Já existe um serviço com esse nome.");
+        return;
+      }
+      const service: Service = {
+        id,
+        name,
+        description: payload.description ?? "",
+        durationMin: Number(payload.durationMin ?? 30),
+        price: Number(payload.price ?? 0),
+        active: payload.active ?? true,
+      };
+      persistServices([...currentServices, service]);
       setCreating(false);
-      load();
-    } else {
-      const err = await r.json();
-      alert(err.error || "Erro ao criar serviço");
+    } catch (cause) {
+      alert(cause instanceof Error ? cause.message : "Não foi possível salvar o serviço.");
     }
   }
 
-  async function saveService(payload: Partial<Service>) {
-    const body: any = { id: payload.id };
-    if (payload.name !== undefined) body.name = payload.name;
-    if (payload.description !== undefined) body.description = payload.description;
-    if (payload.durationMin !== undefined) body.durationMin = Number(payload.durationMin);
-    if (payload.price !== undefined) body.price = Number(payload.price);
-    if (payload.active !== undefined) body.active = !!payload.active;
-
-    const r = await fetch("/api/services", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    if (r.ok) {
+  function saveService(payload: Partial<Service>) {
+    if (!payload.id) return;
+    try {
+      const currentServices = readLocalServices() ?? services;
+      const updatedServices = currentServices.map((service) =>
+        service.id === payload.id ? { ...service, ...payload } : service,
+      );
+      persistServices(updatedServices);
       setEditingService(null);
-      load();
-    } else {
-      const err = await r.json();
-      alert(err.error || "Erro ao salvar serviço");
+    } catch (cause) {
+      alert(cause instanceof Error ? cause.message : "Não foi possível salvar o serviço.");
     }
   }
 
-  async function removeService(id: string) {
-    if (!confirm("Deseja desativar este serviço?")) return;
-    const r = await fetch("/api/services", {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id }),
-    });
-    if (r.ok) load();
-    else {
-      const err = await r.json();
-      alert(err.error || "Erro");
+  function toggleService(id: string, active: boolean) {
+    if (active && !confirm("Deseja desativar este serviço?")) return;
+    try {
+      const currentServices = readLocalServices() ?? services;
+      const updatedServices = currentServices.map((service) =>
+        service.id === id ? { ...service, active: !active } : service,
+      );
+      persistServices(updatedServices);
+    } catch (cause) {
+      alert(cause instanceof Error ? cause.message : "Não foi possível alterar o serviço.");
     }
   }
 
@@ -156,6 +213,11 @@ export default function AdminPanel() {
       </header>
 
       <main className="mx-auto max-w-6xl px-6 py-10">
+        <p className="mb-6 border border-gold/30 bg-gold/5 p-4 text-sm text-mute">
+          Os agendamentos ficam registrados na agenda compartilhada do servidor. As alterações de
+          serviços continuam salvas apenas neste navegador.
+        </p>
+        {loadError && <p className="mb-6 text-sm text-red-400">{loadError}</p>}
         <div className="grid gap-4 md:grid-cols-3">
           {[
             ["Hoje", stats.today, "cadeiras ocupadas"],
@@ -306,8 +368,12 @@ export default function AdminPanel() {
                           <button type="button" className="text-xs" onClick={() => setEditingService(s)}>
                             Editar
                           </button>
-                          <button type="button" className="text-xs" onClick={() => removeService(s.id)}>
-                            Desativar
+                          <button
+                            type="button"
+                            className="text-xs"
+                            onClick={() => toggleService(s.id, s.active)}
+                          >
+                            {s.active ? "Desativar" : "Ativar"}
                           </button>
                         </div>
                       )}

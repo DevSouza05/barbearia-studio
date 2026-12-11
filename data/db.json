@@ -69,6 +69,30 @@
       "startHour": 9,
       "endHour": 18,
       "active": true
+    },
+    {
+      "id": "victor",
+      "name": "Victor",
+      "nickname": "Victor",
+      "title": "Barbeiro",
+      "bio": "Cortes com atenção aos detalhes e acabamento cuidadoso.",
+      "image": "/barbers/victor.jpg",
+      "specialties": [
+        "Corte",
+        "Fade",
+        "Barba"
+      ],
+      "workDays": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "startHour": 9,
+      "endHour": 19,
+      "active": true
     }
   ],
   "services": [

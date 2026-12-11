@@ -2,14 +2,15 @@ import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import type { DB } from '../lib/types';
 
 let tmpDir = '';
 
-function writeJSON(p: string, obj: any) {
+function writeJSON(p: string, obj: object) {
   fs.writeFileSync(p, JSON.stringify(obj, null, 2), 'utf8');
 }
 
-describe('store.readDB / mutateDB', () => {
+describe('store.readDB', () => {
   beforeEach(() => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bs-test-'));
     const db = {
@@ -36,23 +37,30 @@ describe('store.readDB / mutateDB', () => {
   });
 
   it('readDB reads the db.json from cwd', async () => {
-    const { readDB } = await import(new URL('../lib/store.ts', import.meta.url).href);
-    const db = await readDB();
+    const store = await import(new URL('../lib/store.ts', import.meta.url).href) as typeof import('../lib/store');
+    const db: DB = await store.readDB();
     expect(Array.isArray(db.services)).toBe(true);
     expect(db.services.length).toBe(2);
-    const active = db.services.filter((s: any) => s.active);
+    const active = db.services.filter((service) => service.active);
     expect(active.length).toBe(1);
   });
 
-  it('mutateDB can add a service', async () => {
-    const { readDB, mutateDB } = await import(new URL('../lib/store.ts', import.meta.url).href);
-    await mutateDB((db: any) => {
-      db.services.push({ id: 's3', name: 'Novo', description: '', durationMin: 20, price: 30, active: true });
-      return true;
-    });
-    const db2 = await readDB();
-    const found = db2.services.find((s: any) => s.id === 's3');
-    expect(found).toBeTruthy();
-    expect(found.name).toBe('Novo');
+  it('readDB does not modify the source file', async () => {
+    const dataPath = path.join(tmpDir, 'data', 'db.json');
+    const before = fs.readFileSync(dataPath, 'utf8');
+    const store = await import(new URL('../lib/store.ts', import.meta.url).href) as typeof import('../lib/store');
+    await store.readDB();
+    expect(fs.readFileSync(dataPath, 'utf8')).toBe(before);
+  });
+
+  it('writeDB persists the database', async () => {
+    const store = await import(new URL('../lib/store.ts', import.meta.url).href) as typeof import('../lib/store');
+    const db: DB = {
+      barbers: [],
+      services: [],
+      appointments: [],
+    };
+    await store.writeDB(db);
+    expect(store.readDB()).resolves.toEqual(db);
   });
 });

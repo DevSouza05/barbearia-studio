@@ -1,70 +1,98 @@
 import { NextResponse } from "next/server";
 import { isAdmin } from "@/lib/auth";
-import { mutateDB, readDB } from "@/lib/store";
+import { readDB, writeDB } from "@/lib/store";
 import { availableSlots } from "@/lib/slots";
 import type { Appointment } from "@/lib/types";
+import { sendWhatsAppNotificationToBarber } from "@/lib/notify";
 
 export async function GET() {
-  if (!(await isAdmin())) {
-    return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
-  }
   const db = await readDB();
-  return NextResponse.json(db.appointments);
+  if (await isAdmin()) {
+    return NextResponse.json(db.appointments);
+  }
+
+  return NextResponse.json(
+    db.appointments.map((appointment) => ({
+      id: appointment.id,
+      barberId: appointment.barberId,
+      serviceId: appointment.serviceId,
+      date: appointment.date,
+      time: appointment.time,
+      status: appointment.status,
+    })),
+  );
 }
 
 export async function POST(request: Request) {
-  const body = (await request.json()) as Partial<Appointment>;
-  const { barberId, serviceId, date, time, clientName, clientPhone, clientEmail, notes } =
-    body;
-
-  if (!barberId || !serviceId || !date || !time || !clientName || !clientPhone) {
-    return NextResponse.json({ error: "Preencha todos os campos obrigatórios" }, { status: 400 });
-  }
-
+  let body: Partial<Appointment>;
   try {
-    const created = await mutateDB((db) => {
-      const barber = db.barbers.find((b) => b.id === barberId && b.active);
-      const service = db.services.find((s) => s.id === serviceId && s.active);
-      if (!barber || !service) throw new Error("Barbeiro ou serviço inválido");
-
-      const serviceById = new Map(db.services.map((s) => [s.id, s]));
-      const slots = availableSlots({
-        barber,
-        service,
-        date,
-        appointments: db.appointments,
-        serviceById,
-      });
-      if (!slots.includes(time)) throw new Error("Horário indisponível");
-
-      const appointment: Appointment = {
-        id: `apt-${Date.now()}`,
-        barberId,
-        serviceId,
-        date,
-        time,
-        clientName: clientName.trim(),
-        clientPhone: clientPhone.trim(),
-        clientEmail: (clientEmail ?? "").trim(),
-        notes: (notes ?? "").trim(),
-        status: "pendente",
-        createdAt: new Date().toISOString(),
-      };
-      db.appointments.push(appointment);
-      return appointment;
-    });
-    // envia notificação via WhatsApp para o barbeiro (não bloquante)
-    try {
-      const { sendWhatsAppNotificationToBarber } = await import("@/lib/notify");
-      // chamada não-bloqueante; log de erro em caso de falha
-      sendWhatsAppNotificationToBarber(created).catch((e) => console.error("notify failed", e));
-    } catch (e) {
-      console.error("notify import failed", e);
-    }
-
-    return NextResponse.json(created, { status: 201 });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "Erro ao agendar";
-    return NextResponse.json({ error: message }, { status: 409 });
+    body = (await request.json()) as Partial<Appointment>;
+  } catch {
+    return NextResponse.json({ error: "Dados inválidos" }, { status: 400 });
   }
+
+  const requiredStrings = [
+    body.barberId,
+    body.serviceId,
+    body.date,
+    body.time,
+    body.clientName,
+    body.clientPhone,
+  ];
+  if (requiredStrings.some((value) => typeof value !== "string" || !value.trim())) {
+    return NextResponse.json(
+      { error: "Preencha os dados obrigatórios do agendamento." },
+      { status: 400 },
+    );
+  }
+
+  const db = await readDB();
+  const barber = db.barbers.find(
+    (item) => item.id === body.barberId && item.active,
+  );
+  const service = db.services.find(
+    (item) => item.id === body.serviceId && item.active,
+  );
+  if (!barber || !service) {
+    return NextResponse.json(
+      { error: "Barbeiro ou serviço indisponível." },
+      { status: 400 },
+    );
+  }
+
+  const slots = availableSlots({
+    barber,
+    service,
+    date: body.date!,
+    appointments: db.appointments,
+    serviceById: new Map(db.services.map((item) => [item.id, item])),
+  });
+  if (!slots.includes(body.time!)) {
+    return NextResponse.json(
+      { error: "Este horário não está mais disponível. Escolha outro." },
+      { status: 409 },
+    );
+  }
+
+  const appointment: Appointment = {
+    id: `apt-${crypto.randomUUID()}`,
+    barberId: barber.id,
+    serviceId: service.id,
+    date: body.date!,
+    time: body.time!,
+    clientName: body.clientName!.trim(),
+    clientPhone: body.clientPhone!.trim(),
+    clientEmail: typeof body.clientEmail === "string" ? body.clientEmail.trim() : "",
+    notes: typeof body.notes === "string" ? body.notes.trim() : "",
+    status: "pendente",
+    createdAt: new Date().toISOString(),
+  };
+
+  await writeDB({ ...db, appointments: [...db.appointments, appointment] });
+
+  void sendWhatsAppNotificationToBarber(appointment).catch(() => {
+    // Notification failures must not invalidate an already saved appointment.
+  });
+
+  return NextResponse.json(appointment, { status: 201 });
 }

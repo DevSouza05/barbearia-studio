@@ -18,46 +18,18 @@ function seed(): DB {
   const d1 = isoDate(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1));
 
   const barbers: Barber[] = [
-    {
-      id: "rafael",
-      name: "Rafael Moura",
-      nickname: "Rafa",
-      title: "Master Barber",
-      bio: "Quinze anos de tesoura. Fade preciso, clássico impecável e um ritual que começa no olhar.",
-      image:
-        "https://images.unsplash.com/photo-1621605815971-fbc98d665033?auto=format&fit=crop&w=1200&q=80",
-      specialties: ["Fade", "Clássico", "Navalha"],
+   
+   {
+      id: "victor",
+      name: "Victor Rodrigues",
+      nickname: "Victor",
+      title: "Barbeiro",
+      bio: "Cortes com atenção aos detalhes e acabamento cuidadoso.",
+      image: "/barbers/victor.jpg",
+      specialties: ["Corte", "Fade", "Barba","Luzes"],
       workDays: [1, 2, 3, 4, 5, 6],
       startHour: 9,
       endHour: 19,
-      active: true,
-    },
-    {
-      id: "camila",
-      name: "Camila Nunes",
-      nickname: "Cami",
-      title: "Tesoura & Textura",
-      bio: "Cortes contemporâneos com acabamento de atelier. Textura, movimento e um toque de ousadia.",
-      image:
-        "https://images.unsplash.com/photo-1595476108010-b4d1f102b1b1?auto=format&fit=crop&w=1200&q=80",
-      specialties: ["Tesoura", "Textura", "Design"],
-      workDays: [1, 2, 3, 4, 5],
-      startHour: 10,
-      endHour: 19,
-      active: true,
-    },
-    {
-      id: "diego",
-      name: "Diego Alves",
-      nickname: "Di",
-      title: "Barba & Ritual",
-      bio: "Toalha quente, óleos e navalha. A barba como cerimônia — não como detalhe.",
-      image:
-        "https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=1200&q=80",
-      specialties: ["Barba", "Hot towel", "Clássico"],
-      workDays: [2, 3, 4, 5, 6],
-      startHour: 9,
-      endHour: 18,
       active: true,
     },
   ];
@@ -94,15 +66,8 @@ function seed(): DB {
       durationMin: 75,
       price: 110,
       active: true,
-    },
-    {
-      id: "ritual",
-      name: "Ritual Studio",
-      description: "Corte, barba, hidratação e massagem. Para quem não tem pressa.",
-      durationMin: 90,
-      price: 160,
-      active: true,
-    },
+    }
+   
   ];
 
   const appointments: Appointment[] = [
@@ -150,33 +115,24 @@ function seed(): DB {
   return { barbers, services, appointments };
 }
 
-async function ensureFile() {
-  await fs.mkdir(path.dirname(DATA_PATH), { recursive: true });
+export async function readDB(): Promise<DB> {
   try {
-    await fs.access(DATA_PATH);
-  } catch {
-    await fs.writeFile(DATA_PATH, JSON.stringify(seed(), null, 2), "utf8");
+    const raw = await fs.readFile(DATA_PATH, "utf8");
+    return JSON.parse(raw) as DB;
+  } catch (error) {
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === "ENOENT"
+    ) {
+      return seed();
+    }
+    throw error;
   }
 }
 
-export async function readDB(): Promise<DB> {
-  await ensureFile();
-  const raw = await fs.readFile(DATA_PATH, "utf8");
-  return JSON.parse(raw) as DB;
-}
-
-let queue: Promise<unknown> = Promise.resolve();
-
-export function mutateDB<T>(fn: (db: DB) => T): Promise<T> {
-  const run = queue.then(async () => {
-    const db = await readDB();
-    const result = fn(db);
-    await fs.writeFile(DATA_PATH, JSON.stringify(db, null, 2), "utf8");
-    return result;
-  });
-  queue = run.then(
-    () => undefined,
-    () => undefined,
-  );
-  return run;
+export async function writeDB(db: DB): Promise<void> {
+  await fs.mkdir(path.dirname(DATA_PATH), { recursive: true });
+  await fs.writeFile(DATA_PATH, `${JSON.stringify(db, null, 2)}\n`, "utf8");
 }

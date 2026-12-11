@@ -16,6 +16,12 @@ Abra [http://localhost:3000](http://localhost:3000).
 
 A senha do painel fica só em `.env.local` (`ADMIN_PASSWORD`). Copie `.env.example` e preencha. Nunca commite esse arquivo.
 
+## Agendamentos
+
+Os agendamentos são registrados em `data/db.json` pelo servidor. Clientes podem criar reservas na página `/agendar`, os horários ocupados são compartilhados entre dispositivos e o painel `/admin` pode confirmar, concluir ou cancelar cada reserva.
+
+As alterações de serviços ainda são salvas no `localStorage` deste navegador.
+
 ## Testes
 
 Esta aplicação inclui uma rotina de testes com `vitest` para verificar a leitura e mutação do banco de dados de desenvolvimento.

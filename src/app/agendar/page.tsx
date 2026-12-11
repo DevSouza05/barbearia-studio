@@ -1,8 +1,10 @@
 "use client";
 
 import { Header, Footer } from "@/components/Header";
-import { formatBRL, formatDateLong, pad } from "@/lib/slots";
-import type { Barber, Service } from "@/lib/types";
+import Link from "next/link";
+import { readLocalServices } from "@/lib/browser-store";
+import { availableSlots, formatBRL, formatDateLong, pad } from "@/lib/slots";
+import type { Appointment, Barber, Service } from "@/lib/types";
 import { useEffect, useMemo, useState } from "react";
 
 const STEPS = ["Serviço", "Barbeiro", "Horário", "Seus dados"];
@@ -36,86 +38,152 @@ function BookingWizard() {
   const [serviceId, setServiceId] = useState("");
   const [barberId, setBarberId] = useState("");
   const [date, setDate] = useState(nextDays(1)[0]);
-  const [slots, setSlots] = useState<string[]>([]);
   const [time, setTime] = useState("");
-  const [loadingSlots, setLoadingSlots] = useState(false);
+  const [localAppointments, setLocalAppointments] = useState<Appointment[]>([]);
+  const [appointmentsLoaded, setAppointmentsLoaded] = useState(false);
   const [clientName, setClientName] = useState("");
   const [clientPhone, setClientPhone] = useState("");
   const [clientEmail, setClientEmail] = useState("");
   const [notes, setNotes] = useState("");
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
   const [done, setDone] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
 
   const service = services.find((s) => s.id === serviceId);
   const barber = barbers.find((b) => b.id === barberId);
   const days = useMemo(() => nextDays(14), []);
-
-  useEffect(() => {
-    Promise.all([
-      fetch("/api/services").then((r) => r.json()),
-      fetch("/api/barbers").then((r) => r.json()),
-    ]).then(([s, b]) => {
-      setServices(s);
-      setBarbers(b);
+  const slots = useMemo(() => {
+    if (!appointmentsLoaded || !barber || !service || !date) return [];
+    return availableSlots({
+      barber,
+      service,
+      date,
+      appointments: localAppointments,
+      serviceById: new Map(services.map((item) => [item.id, item])),
     });
-  }, []);
+  }, [appointmentsLoaded, barber, service, date, localAppointments, services]);
 
   useEffect(() => {
-    if (!barberId || !serviceId || !date) return;
-    setLoadingSlots(true);
-    setTime("");
-    fetch(`/api/slots?barberId=${barberId}&serviceId=${serviceId}&date=${date}`)
-      .then((r) => r.json())
-      .then((data) => setSlots(data.slots ?? []))
-      .finally(() => setLoadingSlots(false));
-  }, [barberId, serviceId, date]);
+    let cancelled = false;
+
+    async function load() {
+      const [serviceResponse, barberResponse, appointmentResponse] = await Promise.all([
+        fetch("/api/services"),
+        fetch("/api/barbers"),
+        fetch("/api/appointments"),
+      ]);
+      if (!serviceResponse.ok || !barberResponse.ok || !appointmentResponse.ok) {
+        throw new Error("Não foi possível carregar os serviços e barbeiros.");
+      }
+
+      const [loadedServices, loadedBarbers, loadedAppointments] = await Promise.all([
+        serviceResponse.json() as Promise<Service[]>,
+        barberResponse.json() as Promise<Barber[]>,
+        appointmentResponse.json() as Promise<Appointment[]>,
+      ]);
+      const savedServices = readLocalServices();
+      if (cancelled) return;
+
+      setServices((savedServices ?? loadedServices).filter((item) => item.active));
+      setBarbers(loadedBarbers);
+      setLocalAppointments(loadedAppointments);
+      setAppointmentsLoaded(true);
+    }
+
+    load().catch((cause: unknown) => {
+      if (cancelled) return;
+      setLoadError(
+        cause instanceof Error
+          ? cause.message
+          : "Não foi possível carregar os dados do agendamento.",
+      );
+      setAppointmentsLoaded(true);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function confirm() {
     setError("");
-    setSubmitting(true);
-    const res = await fetch("/api/appointments", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        barberId,
-        serviceId,
+    try {
+      const selectedBarber = barbers.find((item) => item.id === barberId);
+      const selectedService = services.find((item) => item.id === serviceId);
+      if (!selectedBarber || !selectedService) {
+        setError("Selecione um barbeiro e um serviço válidos.");
+        return;
+      }
+
+      const appointmentResponse = await fetch("/api/appointments");
+      if (!appointmentResponse.ok) {
+        throw new Error("Não foi possível verificar os horários disponíveis.");
+      }
+      const currentAppointments =
+        (await appointmentResponse.json()) as Appointment[];
+      const currentSlots = availableSlots({
+        barber: selectedBarber,
+        service: selectedService,
         date,
-        time,
-        clientName,
-        clientPhone,
-        clientEmail,
-        notes,
-      }),
-    });
-    const data = await res.json();
-    setSubmitting(false);
-    if (!res.ok) {
-      setError(data.error ?? "Não foi possível agendar");
-      return;
+        appointments: currentAppointments,
+        serviceById: new Map(services.map((item) => [item.id, item])),
+      });
+      if (!currentSlots.includes(time)) {
+        setLocalAppointments(currentAppointments);
+        setError("Este horário não está mais disponível. Escolha outro.");
+        setStep(2);
+        return;
+      }
+
+      const createResponse = await fetch("/api/appointments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          barberId,
+          serviceId,
+          date,
+          time,
+          clientName,
+          clientPhone,
+          clientEmail,
+          notes,
+        }),
+      });
+      if (!createResponse.ok) {
+        const payload = (await createResponse.json()) as { error?: string };
+        throw new Error(payload.error || "Não foi possível salvar o agendamento.");
+      }
+      const created = (await createResponse.json()) as Appointment;
+      setLocalAppointments([...currentAppointments, created]);
+      setDone(true);
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Não foi possível salvar o agendamento.",
+      );
     }
-    setDone(true);
   }
 
   if (done && service && barber) {
     return (
       <div className="mx-auto max-w-xl py-20 text-center">
-        <p className="text-xs uppercase tracking-[0.4em] text-gold">Confirmado</p>
-        <h1 className="font-display mt-4 text-5xl">Até já.</h1>
+        <p className="text-xs uppercase tracking-[0.4em] text-gold">Agendamento recebido</p>
+        <h1 className="font-display mt-4 text-5xl">Anotado.</h1>
         <p className="mt-6 text-paper/70">
           {service.name} com {barber.name}
           <br />
           {formatDateLong(date)} às {time}
         </p>
         <p className="mt-4 text-sm text-mute">
-          O Studio confirma pelo painel. Chegue 5 minutos antes.
+          Sua reserva foi registrada e aguardará confirmação da barbearia.
         </p>
-        <a
+        <Link
           href="/"
           className="mt-10 inline-block text-xs uppercase tracking-[0.25em] text-gold"
         >
           Voltar ao início
-        </a>
+        </Link>
       </div>
     );
   }
@@ -124,6 +192,7 @@ function BookingWizard() {
     <div className="mx-auto max-w-5xl">
       <p className="text-xs uppercase tracking-[0.4em] text-gold">Reserva</p>
       <h1 className="font-display mt-3 text-5xl md:text-7xl">Agende seu horário</h1>
+      {loadError && <p className="mt-6 text-sm text-red-400">{loadError}</p>}
       <div className="mt-10 flex gap-2">
         {STEPS.map((label, i) => (
           <button
@@ -148,6 +217,7 @@ function BookingWizard() {
                 type="button"
                 onClick={() => {
                   setServiceId(s.id);
+                  setTime("");
                   setStep(1);
                 }}
                 className={`flex items-center justify-between border px-6 py-6 text-left transition ${
@@ -176,6 +246,7 @@ function BookingWizard() {
                 type="button"
                 onClick={() => {
                   setBarberId(b.id);
+                  setTime("");
                   setStep(2);
                 }}
                 className={`overflow-hidden border text-left transition ${
@@ -211,7 +282,10 @@ function BookingWizard() {
                     key={d}
                     type="button"
                     disabled={closed}
-                    onClick={() => setDate(d)}
+                    onClick={() => {
+                      setDate(d);
+                      setTime("");
+                    }}
                     className={`min-w-[76px] border px-3 py-3 text-center text-sm disabled:opacity-30 ${
                       date === d ? "border-gold bg-gold/15" : "border-white/10"
                     }`}
@@ -222,9 +296,7 @@ function BookingWizard() {
                 );
               })}
             </div>
-            {loadingSlots ? (
-              <p className="mt-8 text-mute">Buscando horários…</p>
-            ) : slots.length === 0 ? (
+            {slots.length === 0 ? (
               <p className="mt-8 text-mute">
                 Sem horários neste dia. Tente outra data ou outro barbeiro.
               </p>
@@ -265,6 +337,9 @@ function BookingWizard() {
               confirm();
             }}
           >
+            <p className="border border-gold/30 bg-gold/5 p-4 text-sm text-mute">
+              Seu agendamento será registrado na agenda compartilhada da barbearia.
+            </p>
             <div className="border border-gold/30 bg-gold/5 p-5 text-sm">
               <p className="text-gold">{service?.name}</p>
               <p className="mt-1">
@@ -310,10 +385,9 @@ function BookingWizard() {
             {error && <p className="text-sm text-red-400">{error}</p>}
             <button
               type="submit"
-              disabled={submitting}
-              className="w-full bg-gold py-4 text-xs uppercase tracking-[0.3em] text-ink disabled:opacity-50"
+              className="w-full bg-gold py-4 text-xs uppercase tracking-[0.3em] text-ink"
             >
-              {submitting ? "Reservando…" : "Confirmar agendamento"}
+              Confirmar agendamento
             </button>
           </form>
         )}
