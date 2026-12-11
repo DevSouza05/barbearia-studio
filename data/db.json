@@ -176,6 +176,19 @@
       "notes": "",
       "status": "confirmado",
       "createdAt": "2026-08-30T04:36:32.180Z"
+    },
+    {
+      "id": "apt-876a8a10-cc77-4f2c-83cd-279c6072eb38",
+      "barberId": "rafael",
+      "serviceId": "classico",
+      "date": "2026-12-16",
+      "time": "10:30",
+      "clientName": "teste",
+      "clientPhone": "13323",
+      "clientEmail": "",
+      "notes": "",
+      "status": "pendente",
+      "createdAt": "2026-12-11T00:16:08.467Z"
     }
   ]
 }
